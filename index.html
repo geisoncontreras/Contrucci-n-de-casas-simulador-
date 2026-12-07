@@ -1428,14 +1428,23 @@ $('#dlbar').addEventListener('click',e=>{const b=e.target.closest('[data-dl]');i
  else if(k==='csv'){if(!M){toast('Cierra al menos una habitación para calcular');return}const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
   dlSave('materiales-casa.csv','﻿Sección;Material;Cantidad;Unidad;Precio unitario CLP;Subtotal CLP;Nota\n'+Object.keys(M).filter(s=>s[0]!=='_').flatMap(s=>M[s].map(r=>{const pu=priceOf(r[0]);return[s,r[0],String(r[1]).replace('.',','),r[2],pu==null?'en totales':Math.round(pu),pu?Math.round(pu*r[1]):'',r[3]].map(q).join(';')})).join('\n'))}
  else if(k==='json')dlSave('mi-casa.json',JSON.stringify({app:'constructor-casas',v:3,...S},null,1))});
-$('#fJson').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const j=JSON.parse(t);if(!Array.isArray(j.walls))throw 0;
- snap();for(const k of Object.keys(DEF))if(j[k]!=null)S[k]=j[k];S.roofOn=j.roofOn;S.walls=j.walls;S.ops=j.ops||[];S.labels=j.labels||[];S.furn=j.furn||[];S.dig=j.dig||{};fix(S);sel=null;syncInputs();commit(true);fitVB();drawPlan();resetCam();toast('Proyecto abierto')}).catch(()=>toast('Ese archivo no es un proyecto válido'));e.target.value=''});
+function projText(t){t=String(t||'').replace(/^\uFEFF/,'');const a=t.indexOf('{'),z=t.lastIndexOf('}');if(a<0||z<a)throw 0;const j=JSON.parse(t.slice(a,z+1));if(!j||!Array.isArray(j.walls))throw 0;
+ const pr=j.prices&&typeof j.prices==='object'&&Object.keys(j.prices).length?j.prices:null;galLoad(j,'Proyecto abierto');if(pr){S.prices=JSON.parse(JSON.stringify(pr));save()}}
+$('#fJson').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;opClose();f.text().then(projText).catch(()=>toast('Ese archivo no es un proyecto válido'));e.target.value=''});
+/* en la app Android: ventana para elegir el archivo o pegar su texto */
+function opClose(){const o=$('#opO');if(o)o.remove()}
+function opOpen(){if(!window.AndroidApp){$('#fJson').click();return}opClose();const o=document.createElement('div');o.id='opO';o.className='galo';
+ o.innerHTML='<div class="galw"><div class="galh"><h3>📂 Abrir proyecto</h3><button class="galx" aria-label="Cerrar">✕</button></div><button class="b pri" id="opF" style="width:100%">Elegir archivo .json</button><p class="muted" style="margin:10px 0 6px">¿Solo te muestra fotos? Abre el archivo con otra app, copia todo el texto y pégalo aquí:</p><textarea id="opT" rows="5" style="width:100%;box-sizing:border-box;font:12px monospace" placeholder="Pega aquí el texto del archivo"></textarea><button class="b" id="opP" style="width:100%;margin-top:6px">Abrir texto pegado</button></div>';
+ document.body.appendChild(o);
+ o.addEventListener('click',e=>{if(e.target===o||e.target.closest('.galx'))return opClose();if(e.target.id==='opF')$('#fJson').click();
+  if(e.target.id==='opP'){try{projText($('#opT').value);opClose()}catch(x){toast('Ese texto no es un proyecto válido')}}})}
+$('#fJson').parentNode.addEventListener('click',e=>{if(window.AndroidApp&&e.target!==$('#fJson')&&!$('#opO')){e.preventDefault();opOpen()}});
 $('#bCopy').addEventListener('click',()=>{if(!M){toast('Cierra al menos una habitación');return}if(window.AndroidApp&&AndroidApp.copy){AndroidApp.copy('Lista de materiales\n\n'+matText());toast('Lista copiada');return}navigator.clipboard.writeText('Lista de materiales\n\n'+matText()).then(()=>toast('Lista copiada'),()=>toast('No se pudo copiar'))});
 
 /* menú y barra superior */
 function openSheet(k){$('#sheetB').dataset.sh=k;$$('#shTabs button').forEach(b=>b.classList.toggle('on',b.dataset.sh===k));$('#sheet').classList.remove('hide');$('#sheetB').scrollTop=0}
 $('#bMenu').addEventListener('click',()=>openSheet('cfg'));
-$('#qSave').addEventListener('click',()=>$('[data-dl="json"]').click());$('#qOpen').addEventListener('click',()=>$('#fJson').click());
+$('#qSave').addEventListener('click',()=>$('[data-dl="json"]').click());$('#qOpen').addEventListener('click',()=>opOpen());
 $('#qPhoto').addEventListener('click',()=>$('#fPhoto').click());$('#qPlan').addEventListener('click',()=>$('#fPlan').click());
 $('#qTpl').addEventListener('click',()=>{const t=$('#tpl');t.scrollIntoView({block:'center'});t.focus();try{t.showPicker&&t.showPicker()}catch(e){}t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1500)});$('#bMat').addEventListener('click',()=>openSheet('mat'));
 $('#shTabs').addEventListener('click',e=>{const b=e.target.closest('[data-sh]');if(b)openSheet(b.dataset.sh)});
@@ -1447,7 +1456,7 @@ $('#bWv').addEventListener('click',()=>{const ks=Object.keys(WVN);S.wv=ks[(ks.in
 (()=>{let seen=false;try{seen=!!localStorage.getItem('casas-gest')}catch(e){}if(touchy&&!seen){$('#gest').classList.remove('hide');setTimeout(()=>$('#gest').classList.add('hide'),15000)}
  $('#bGestX').addEventListener('click',()=>{$('#gest').classList.add('hide');try{localStorage.setItem('casas-gest','1')}catch(e){}})})();
 
-const APPV=29;$('#vtag').textContent='v'+APPV;
+const APPV=30;$('#vtag').textContent='v'+APPV;
 (()=>{const el=$('#appv');let t=`Versión ${APPV} del Constructor de casas.`;const A=window.AndroidApp;
  el.innerHTML=t+(A&&A.update?' <button class="b" id="bUpd">Buscar actualización</button>':'')+' <button class="b" id="bTut">Ver tutorial</button>';$('#bTut').addEventListener('click',()=>{$('#sheet').classList.add('hide');tutStart()});if(A&&A.update)$('#bUpd').addEventListener('click',()=>{toast('Buscando actualización…');A.update()})})();
 
@@ -1482,7 +1491,7 @@ const TUT=[
  ['#bWv',null,'Ver por dentro','Este botón cambia los muros: con techo, altos, recortados o bajos, para ver el interior. Los techos y pilares de afuera también se esconden.'],
  ['#bMat',null,'Materiales y costo','Abajo a la izquierda ves la versión, los sacos de cemento y el costo. Tócalo para ver la lista de materiales, cuánto necesitas de cada cosa y un <b>costo estimado</b> con precios de tu región (📍 arriba de la lista) que puedes cambiar. Suma todos los pisos, la terraza y lo de afuera.'],
  ['#bMenu',null,'Menú','En el <b>Menú</b> está todo lo del proyecto: guardar, abrir, plantillas, fotos y el tipo de terreno. Te muestro dónde está cada cosa.'],
- ['#cardFiles','sh:cfg','Guardar y abrir tu casa','Tu casa <b>se guarda sola</b> en este teléfono cada vez que cambias algo. Con <b>💾 Guardar proyecto</b> bajas un archivo para respaldarla o pasarla a otro teléfono o computador. Con <b>📂 Abrir proyecto</b> eliges ese archivo y la casa vuelve tal cual.'],
+ ['#cardFiles','sh:cfg','Guardar y abrir tu casa','Tu casa <b>se guarda sola</b> en este teléfono cada vez que cambias algo. Con <b>💾 Guardar proyecto</b> bajas un archivo para respaldarla o pasarla a otro teléfono o computador. Con <b>📂 Abrir proyecto</b> eliges ese archivo (o pegas su texto) y la casa vuelve tal cual.'],
  ['#qGal','sh:cfg','Galería de casas','En <b>🏘 Galería de casas</b> hay casas bien armadas para abrir y cambiar: cabaña, casa familiar con quincho, casa de dos pisos, casa en el cerro y casa de playa. Con internet aparecen también casas nuevas 🌐.'],
  ['#tpl','sh:cfg','Plantillas','Si no quieres partir de cero, en <b>Cargar plantilla</b> eliges una casa ya armada (cabaña o casa de 2 dormitorios amoblada) y la cambias a tu gusto. Con <b>Nueva casa</b> todo parte de cero: sin terreno movido, patios, terrazas, pisos ni fotos (puedes deshacer con ↶). También puedes tocar <b>🏠 Plantillas</b> arriba.'],
  ['#lblPhoto','sh:cfg','Foto de tu terreno','Toca aquí (o <b>📷 Foto del terreno</b> arriba) y saca o elige una foto del lugar donde vas a construir. Queda de <b>fondo en la vista 3D</b> para ver cómo se vería la casa ahí. Con <b>Quitar foto</b> vuelves al paisaje normal. Abajo eliges el <b>terreno</b>: ciudad, campo, playa, desierto o cerro.'],
@@ -2252,9 +2261,9 @@ try{perSync();updFlBar();draw()}catch(e){}
 window.__per=()=>({PER,perGo,perAct});
 /* ---------- galería de casas: las de la app + las publicadas en internet ---------- */
 const GURL='https://raw.githubusercontent.com/geisoncontreras/Contrucci-n-de-casas-simulador-/main/galeria/';let galOnline=null;
-function galLoad(j){snap();freshProject({});const skip=new Set(['region','snd','prices']);for(const k of Object.keys(DEF))if(j[k]!=null&&!skip.has(k))S[k]=JSON.parse(JSON.stringify(j[k]));
+function galLoad(j,msg){snap();freshProject({});const skip=new Set(['region','snd','prices']);for(const k of Object.keys(DEF))if(j[k]!=null&&!skip.has(k))S[k]=JSON.parse(JSON.stringify(j[k]));
  S.roofOn=j.roofOn;S.walls=JSON.parse(JSON.stringify(j.walls||[]));S.ops=JSON.parse(JSON.stringify(j.ops||[]));S.labels=JSON.parse(JSON.stringify(j.labels||[]));S.furn=JSON.parse(JSON.stringify(j.furn||[]));S.dig=JSON.parse(JSON.stringify(j.dig||{}));
- fix(S);sel=null;syncInputs();commit(true);fitVB();drawPlan();resetCam();galClose();$('#sheet').classList.add('hide');toast('Casa abierta. Cámbiala a tu gusto (↶ deshace)',3500)}
+ fix(S);sel=null;syncInputs();commit(true);fitVB();drawPlan();resetCam();galClose();$('#sheet').classList.add('hide');toast(msg||'Casa abierta. Cámbiala a tu gusto (↶ deshace)',3500)}
 function galClose(){const o=$('#galO');if(o)o.remove()}
 function galCard(g,on){const esc2=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  return `<button class="galc" data-gid="${esc2(g.id)}" data-on="${on?1:0}"><img src="${esc2(g.img)}" alt="" loading="lazy"><b>${esc2(g.n)}</b><small>${esc2(g.d)}</small><span>${g.A?esc2(g.A)+' m²':''}${g.dorm?' · '+esc2(g.dorm)+' dorm.':''}${+g.pisos>1?' · '+esc2(g.pisos)+' pisos':''}${on?' · 🌐':''}</span></button>`}
